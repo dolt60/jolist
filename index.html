@@ -75,7 +75,7 @@ input.edit{flex:1;min-width:0;font:inherit;font-size:22px;padding:12px;border:2p
 var KEY='jo-lists-v1',COLS=['#0f766e','#4f46e5','#be185d','#b45309','#15803d','#0369a1'];
 var S={lists:[]},view=null,editing=null,active=false,armDel=null,renaming=false,rec=null,lastFinal='',startedAt=0,quick=0,fatal=false;
 try{var raw=localStorage.getItem(KEY);if(raw)S=JSON.parse(raw)}catch(e){}
-if(!S.lists)S.lists=[];if(!S.fixw)S.fixw={};var mode=S.mode||'one',naming=false;if(S.name===undefined)S.name='Jo';
+if(!S.lists)S.lists=[];if(!S.fixw)S.fixw={};var mode=S.mode||'one',naming=false,pickPri=null;if(S.name===undefined)S.name='Jo';
 S.lists.forEach(function(l,i){if(!l.col)l.col=COLS[i%COLS.length]});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function id(){return Math.random().toString(36).slice(2,9)}
@@ -172,6 +172,7 @@ function render(){
     var op=l.items.filter(function(i){return!i.done});if(isPri(l))op=byPri(op);var ord=op.concat(l.items.filter(function(i){return i.done}));
     ord.forEach(function(it){
       if(editing===it.id)h+='<div class="item"><input class="edit" id="ed" value="'+esc(it.t)+'" aria-label="Edit item"><button class="btn pri" data-saveedit="'+it.id+'">Save</button></div>';
+      else if(pickPri===it.id)h+='<div class="item" style="justify-content:space-between;padding:8px"><span style="padding:0 6px;font-size:18px">Priority</span>'+[1,2,3,4,5].map(function(n){return'<button class="pb" style="background:'+PC[n-1]+(n===(it.p||3)?';outline:3px solid var(--ink);outline-offset:2px':'')+'" data-setp="'+it.id+':'+n+'" aria-label="Priority '+n+'">'+n+'</button>'}).join('')+'</div>';
       else h+='<div class="item'+(it.done?' done':'')+'"><button class="chk" data-tick="'+it.id+'" aria-label="Tick off"><i>'+(it.done?'&#10003;':'')+'</i></button>'+(isPri(l)?'<button class="pb" data-pri="'+it.id+'" style="background:'+PC[(it.p||3)-1]+'" aria-label="Priority '+(it.p||3)+', tap to change">'+(it.p||3)+'</button>':'')+'<button class="txt" data-edit="'+it.id+'" aria-label="Edit">'+esc(it.t)+'</button><button class="x" data-del="'+it.id+'" aria-label="Delete item">&#10005;</button></div>';
     });
     h+='<div class="tools"><button class="btn pri" id="sms">Send as text</button><button class="btn" id="shr">Share</button></div><div class="tools" style="margin-top:10px">';
@@ -198,8 +199,8 @@ document.addEventListener('click',function(e){
   if(t.id==='clrfix'){S.fixw={};save();render();toast('Learned corrections cleared');return}
   if(t.id==='mic'){active?stopSession():startSession();return}
   if(t.id==='ta'){var ti=document.getElementById('ti');submitText(ti.value);ti.value='';return}
-  if(t.dataset.open){view=t.dataset.open;naming=false;editing=null;armDel=null;render();window.scrollTo(0,0);return}
-  if(t.id==='back'){view=null;editing=null;armDel=null;renaming=false;render();return}
+  if(t.dataset.open){pickPri=null;view=t.dataset.open;naming=false;editing=null;armDel=null;render();window.scrollTo(0,0);return}
+  if(t.id==='back'){pickPri=null;view=null;editing=null;armDel=null;renaming=false;render();return}
   if(!l)return;
   if(t.id==='sms'){
     if(!l.items.length){toast('Nothing to send yet');return}
@@ -210,7 +211,8 @@ document.addEventListener('click',function(e){
     if(navigator.share){navigator.share({title:l.name,text:listText(l)}).catch(function(){})}
     else{try{navigator.clipboard.writeText(listText(l)).then(function(){toast('List copied. Paste it into any message.')},function(){toast('Couldn’t copy. Try Send as text.')})}catch(x){toast('Couldn’t copy. Try Send as text.')}}
     return}
-  if(t.dataset.pri){var it3=l.items.find(function(i){return i.id===t.dataset.pri});it3.p=((it3.p||3)%5)+1;save();buzz();render();return}
+  if(t.dataset.pri){pickPri=(pickPri===t.dataset.pri)?null:t.dataset.pri;render();return}
+  if(t.dataset.setp){var sp=t.dataset.setp.split(':'),it4=l.items.find(function(i){return i.id===sp[0]});if(it4)it4.p=+sp[1];pickPri=null;save();buzz();render();return}
   if(t.dataset.tick){var it=l.items.find(function(i){return i.id===t.dataset.tick});it.done=!it.done;save();buzz();render()}
   else if(t.dataset.edit){editing=t.dataset.edit;render()}
   else if(t.dataset.saveedit){var v=document.getElementById('ed').value.trim(),it2=l.items.find(function(i){return i.id===t.dataset.saveedit});if(v){learn(it2.t,cap(v));it2.t=cap(v)}editing=null;save();render()}
