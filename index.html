@@ -122,6 +122,7 @@ function startSession(){
   try{rec.start();renderBar()}catch(e){active=false}
 }
 
+function listText(l){var it=l.items.filter(function(i){return!i.done});if(!it.length)it=l.items;return l.name+'\n'+it.map(function(i){return'- '+i.t}).join('\n')}
 function applyFix(p){return cap(p.split(' ').map(function(w){return S.fixw[w.toLowerCase()]||w}).join(' '))}
 function learn(o,n){var a=o.toLowerCase().split(' '),b=n.toLowerCase().split(' ');if(a.length!==b.length)return;var d=[];for(var i=0;i<a.length;i++)if(a[i]!==b[i])d.push(i);if(d.length===1){S.fixw[a[d[0]]]=b[d[0]];toast('Learned: “'+a[d[0]]+'” will become “'+b[d[0]]+'”')}}
 function addItems(text){
@@ -166,7 +167,7 @@ function render(){
       if(editing===it.id)h+='<div class="item"><input class="edit" id="ed" value="'+esc(it.t)+'" aria-label="Edit item"><button class="btn pri" data-saveedit="'+it.id+'">Save</button></div>';
       else h+='<div class="item'+(it.done?' done':'')+'"><button class="chk" data-tick="'+it.id+'" aria-label="Tick off"><i>'+(it.done?'&#10003;':'')+'</i></button><button class="txt" data-edit="'+it.id+'" aria-label="Edit">'+esc(it.t)+'</button><button class="x" data-del="'+it.id+'" aria-label="Delete item">&#10005;</button></div>';
     });
-    h+='<div class="tools">';
+    h+='<div class="tools"><button class="btn pri" id="sms">Send as text</button><button class="btn" id="shr">Share</button></div><div class="tools" style="margin-top:10px">';
     if(dn)h+='<button class="btn" id="clr">Clear ticked items</button>';
     h+='<button class="btn" id="ren">Rename list</button><button class="btn danger" id="dl">'+(armDel===l.id?'Tap again to delete list':'Delete list')+'</button></div>';
   }
@@ -193,6 +194,15 @@ document.addEventListener('click',function(e){
   if(t.dataset.open){view=t.dataset.open;naming=false;editing=null;armDel=null;render();window.scrollTo(0,0);return}
   if(t.id==='back'){view=null;editing=null;armDel=null;renaming=false;render();return}
   if(!l)return;
+  if(t.id==='sms'){
+    if(!l.items.length){toast('Nothing to send yet');return}
+    var ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+    location.href='sms:'+(ios?'&':'?')+'body='+encodeURIComponent(listText(l));return}
+  if(t.id==='shr'){
+    if(!l.items.length){toast('Nothing to send yet');return}
+    if(navigator.share){navigator.share({title:l.name,text:listText(l)}).catch(function(){})}
+    else{try{navigator.clipboard.writeText(listText(l)).then(function(){toast('List copied. Paste it into any message.')},function(){toast('Couldn’t copy. Try Send as text.')})}catch(x){toast('Couldn’t copy. Try Send as text.')}}
+    return}
   if(t.dataset.tick){var it=l.items.find(function(i){return i.id===t.dataset.tick});it.done=!it.done;save();buzz();render()}
   else if(t.dataset.edit){editing=t.dataset.edit;render()}
   else if(t.dataset.saveedit){var v=document.getElementById('ed').value.trim(),it2=l.items.find(function(i){return i.id===t.dataset.saveedit});if(v){learn(it2.t,cap(v));it2.t=cap(v)}editing=null;save();render()}
