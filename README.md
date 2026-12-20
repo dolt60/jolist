@@ -1,5 +1,5 @@
 # jolist
-todo or shopping
+todo or shopping, tasks, jobs, to watch
 
 too lazy to write a list or you've broken ya writing arm and cannot write?
 
@@ -18,3 +18,5 @@ from the browser menu/settings - choose install app / add to home screen
 Added option to send the list in an sms to someone who's actually gonna do the shop
 
 No personal details or list data is kept on GITHUB - it just serves up the function - data saved on local device only
+
+updated to add a priority marker 1-5 for any list name that contains "job" task" - choose the priority number for the item and the list will be ordered
