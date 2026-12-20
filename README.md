@@ -13,7 +13,7 @@ will also work on PC with suitable microphone
 open this link on chrome on your phone (or pc):
 https://dolt60.github.io/jolist/
 
-from the browser menu/settings - choose install app / add to home sreen
+from the browser menu/settings - choose install app / add to home screen
 
 Added option to send the list in an sms to someone who's actually gonna do the shop
 
