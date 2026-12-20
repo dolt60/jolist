@@ -33,6 +33,7 @@ main{max-width:640px;margin:0 auto;padding:16px 16px calc(290px + env(safe-area-
 .tile b{font-size:23px;display:block;line-height:1.2;overflow-wrap:anywhere}
 .tile span{color:var(--mute);font-size:18px}
 .tile .go{margin-left:auto;color:var(--tc);font-size:28px}
+.pb{width:44px;height:44px;border-radius:50%;border:0;color:#fff;font-weight:700;font-size:22px;flex:none;margin-left:2px}
 .item{display:flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:10px;padding:4px 6px}
 .chk{width:58px;height:58px;flex:none;background:none;border:0;display:grid;place-items:center}
 .chk i{width:32px;height:32px;border:3px solid var(--c);border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:20px;color:#fff;transition:background .15s}
@@ -122,13 +123,19 @@ function startSession(){
   try{rec.start();renderBar()}catch(e){active=false}
 }
 
-function listText(l){var it=l.items.filter(function(i){return!i.done});if(!it.length)it=l.items;return l.name+'\n'+it.map(function(i){return'- '+i.t}).join('\n')}
+var PC=['#c62828','#c2410c','#a16207','#0369a1','#64748b'];
+var PN={'1':1,one:1,'2':2,two:2,too:2,to:2,'3':3,three:3,'4':4,four:4,for:4,'5':5,five:5};
+var PW='(1|2|3|4|5|one|two|too|to|three|four|for|five)';
+var PRE=new RegExp('^priority\\s*'+PW+'\\b[\\s,:.\\-]*(.+)$','i'),SUF=new RegExp('^(.+?)[\\s,.\\-]*priority\\s*'+PW+'\\.?$','i');
+function isPri(l){return /task|job/i.test(l.name)}
+function byPri(a){return a.map(function(i,n){return[i,n]}).sort(function(x,y){return(x[0].p||3)-(y[0].p||3)||x[1]-y[1]}).map(function(x){return x[0]})}
+function listText(l){var it=l.items.filter(function(i){return!i.done});if(!it.length)it=l.items;var pr=isPri(l);if(pr)it=byPri(it);return l.name+'\n'+it.map(function(i){return'- '+(pr?'P'+(i.p||3)+' ':'')+i.t}).join('\n')}
 function applyFix(p){return cap(p.split(' ').map(function(w){return S.fixw[w.toLowerCase()]||w}).join(' '))}
 function learn(o,n){var a=o.toLowerCase().split(' '),b=n.toLowerCase().split(' ');if(a.length!==b.length)return;var d=[];for(var i=0;i<a.length;i++)if(a[i]!==b[i])d.push(i);if(d.length===1){S.fixw[a[d[0]]]=b[d[0]];toast('Learned: “'+a[d[0]]+'” will become “'+b[d[0]]+'”')}}
 function addItems(text){
   var l=cur();if(!l)return;
   var parts=text.split(/\s*(?:\bnext item\b|\bnext\b|\bnew item\b|\n)\s*/i).map(cap).map(applyFix).filter(Boolean);
-  parts.forEach(function(p){l.items.push({id:id(),t:p,done:false})});
+  parts.forEach(function(p){var pr=0,pl=isPri(l);if(pl){var m=p.match(PRE);if(m){pr=PN[m[1].toLowerCase()];p=cap(m[2])}else{m=p.match(SUF);if(m){p=cap(m[1]);pr=PN[m[2].toLowerCase()]}}}var o={id:id(),t:p,done:false};if(pl)o.p=pr||3;l.items.push(o)});
   save();buzz();render();
   toast(parts.length>1?'Added '+parts.length+' items':'Added: '+parts[0]);
 }
@@ -160,12 +167,12 @@ function render(){
   }else{
     document.documentElement.style.setProperty('--c',l.col);document.querySelector('meta[name=theme-color]').content=l.col;
     var tot=l.items.length,dn=l.items.filter(function(i){return i.done}).length;
-    k='<div class="hrow"><button class="back" id="back" aria-label="Back to all lists">&#8592;</button><h1>'+icon(l.name)+' '+esc(l.name)+'</h1></div><div class="sub">'+(tot?dn+' of '+tot+' done':'No items yet')+'</div>'+(tot?'<div class="prog"><i style="width:'+Math.round(dn/tot*100)+'%"></i></div>':'');
-    if(!tot)h+='<div class="empty"><span class="big">🎤</span>Empty list.<br>Tap the microphone and say an item. Say “next” between items to add several at once.</div>';
-    var ord=l.items.filter(function(i){return!i.done}).concat(l.items.filter(function(i){return i.done}));
+    k='<div class="hrow"><button class="back" id="back" aria-label="Back to all lists">&#8592;</button><h1>'+icon(l.name)+' '+esc(l.name)+'</h1></div><div class="sub">'+(tot?dn+' of '+tot+' done':'No items yet')+'</div>'+(isPri(l)?'<div class="sub" style="font-size:16px">1 = most urgent. Tap a number to change it.</div>':'')+(tot?'<div class="prog"><i style="width:'+Math.round(dn/tot*100)+'%"></i></div>':'');
+    if(!tot)h+='<div class="empty"><span class="big">🎤</span>Empty list.<br>Tap the microphone and say an item. Say “next” between items to add several at once.'+(isPri(l)?'<br>For tasks, start with “priority 1” (most urgent) to “priority 5”.':'')+'</div>';
+    var op=l.items.filter(function(i){return!i.done});if(isPri(l))op=byPri(op);var ord=op.concat(l.items.filter(function(i){return i.done}));
     ord.forEach(function(it){
       if(editing===it.id)h+='<div class="item"><input class="edit" id="ed" value="'+esc(it.t)+'" aria-label="Edit item"><button class="btn pri" data-saveedit="'+it.id+'">Save</button></div>';
-      else h+='<div class="item'+(it.done?' done':'')+'"><button class="chk" data-tick="'+it.id+'" aria-label="Tick off"><i>'+(it.done?'&#10003;':'')+'</i></button><button class="txt" data-edit="'+it.id+'" aria-label="Edit">'+esc(it.t)+'</button><button class="x" data-del="'+it.id+'" aria-label="Delete item">&#10005;</button></div>';
+      else h+='<div class="item'+(it.done?' done':'')+'"><button class="chk" data-tick="'+it.id+'" aria-label="Tick off"><i>'+(it.done?'&#10003;':'')+'</i></button>'+(isPri(l)?'<button class="pb" data-pri="'+it.id+'" style="background:'+PC[(it.p||3)-1]+'" aria-label="Priority '+(it.p||3)+', tap to change">'+(it.p||3)+'</button>':'')+'<button class="txt" data-edit="'+it.id+'" aria-label="Edit">'+esc(it.t)+'</button><button class="x" data-del="'+it.id+'" aria-label="Delete item">&#10005;</button></div>';
     });
     h+='<div class="tools"><button class="btn pri" id="sms">Send as text</button><button class="btn" id="shr">Share</button></div><div class="tools" style="margin-top:10px">';
     if(dn)h+='<button class="btn" id="clr">Clear ticked items</button>';
@@ -203,6 +210,7 @@ document.addEventListener('click',function(e){
     if(navigator.share){navigator.share({title:l.name,text:listText(l)}).catch(function(){})}
     else{try{navigator.clipboard.writeText(listText(l)).then(function(){toast('List copied. Paste it into any message.')},function(){toast('Couldn’t copy. Try Send as text.')})}catch(x){toast('Couldn’t copy. Try Send as text.')}}
     return}
+  if(t.dataset.pri){var it3=l.items.find(function(i){return i.id===t.dataset.pri});it3.p=((it3.p||3)%5)+1;save();buzz();render();return}
   if(t.dataset.tick){var it=l.items.find(function(i){return i.id===t.dataset.tick});it.done=!it.done;save();buzz();render()}
   else if(t.dataset.edit){editing=t.dataset.edit;render()}
   else if(t.dataset.saveedit){var v=document.getElementById('ed').value.trim(),it2=l.items.find(function(i){return i.id===t.dataset.saveedit});if(v){learn(it2.t,cap(v));it2.t=cap(v)}editing=null;save();render()}
