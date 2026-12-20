@@ -27,7 +27,7 @@ header h1{font-size:30px;line-height:1.15;margin:0;flex:1;min-width:0;overflow-w
 .back{width:52px;height:52px;border-radius:50%;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:26px;flex:none}
 .prog{height:8px;border-radius:4px;background:rgba(255,255,255,.28);margin-top:14px;overflow:hidden}
 .prog i{display:block;height:100%;background:#fff;border-radius:4px;transition:width .3s}
-main{max-width:640px;margin:0 auto;padding:16px 16px calc(250px + env(safe-area-inset-bottom,0px))}
+main{max-width:640px;margin:0 auto;padding:16px 16px calc(290px + env(safe-area-inset-bottom,0px))}
 .tile{display:flex;width:100%;align-items:center;gap:14px;text-align:left;background:var(--card);border:1px solid var(--line);border-left:10px solid var(--tc);border-radius:18px;padding:14px 16px;margin-bottom:12px;min-height:84px}
 .tile .ic{font-size:34px;flex:none}
 .tile b{font-size:23px;display:block;line-height:1.2;overflow-wrap:anywhere}
@@ -57,10 +57,11 @@ input.edit{flex:1;min-width:0;font:inherit;font-size:22px;padding:12px;border:2p
 .mic.on .wave{display:flex}.mic.on svg{display:none}
 .wave u{width:6px;height:10px;border-radius:3px;background:#fff;display:block}
 @media (prefers-reduced-motion:no-preference){.wave u{animation:w 1s ease-in-out infinite}.wave u:nth-child(2){animation-delay:.15s}.wave u:nth-child(3){animation-delay:.3s}.wave u:nth-child(4){animation-delay:.45s}.wave u:nth-child(5){animation-delay:.6s}@keyframes w{50%{height:30px}}}
+.modeb{width:100%;min-height:44px;margin-top:8px;font-size:17px;font-weight:400;color:var(--mute)}
 .type{display:flex;gap:8px;margin-top:10px}
 .type input{flex:1;min-width:0;font:inherit;font-size:20px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink)}
 .type .btn{min-height:52px;padding:0 18px}
-#toast{position:fixed;left:16px;right:16px;bottom:calc(250px + env(safe-area-inset-bottom,0px));max-width:608px;margin:0 auto;background:var(--ink);color:var(--bg);padding:14px 16px;border-radius:14px;font-size:18px;display:none;z-index:9}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(290px + env(safe-area-inset-bottom,0px));max-width:608px;margin:0 auto;background:var(--ink);color:var(--bg);padding:14px 16px;border-radius:14px;font-size:18px;display:none;z-index:9}
 </style>
 </head>
 <body>
@@ -73,7 +74,7 @@ input.edit{flex:1;min-width:0;font:inherit;font-size:22px;padding:12px;border:2p
 var KEY='jo-lists-v1',COLS=['#0f766e','#4f46e5','#be185d','#b45309','#15803d','#0369a1'];
 var S={lists:[]},view=null,editing=null,active=false,armDel=null,renaming=false,rec=null,lastFinal='',startedAt=0,quick=0,fatal=false;
 try{var raw=localStorage.getItem(KEY);if(raw)S=JSON.parse(raw)}catch(e){}
-if(!S.lists)S.lists=[];
+if(!S.lists)S.lists=[];if(!S.fixw)S.fixw={};var mode=S.mode||'one';
 S.lists.forEach(function(l,i){if(!l.col)l.col=COLS[i%COLS.length]});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function id(){return Math.random().toString(36).slice(2,9)}
@@ -90,7 +91,7 @@ function startSession(){
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){toast('Voice isn’t available in this browser. Use the microphone on the keyboard instead.');return}
   fatal=false;active=true;quick=0;lastFinal='';
-  rec=new SR();rec.lang='en-AU';rec.continuous=true;rec.interimResults=true;
+  rec=new SR();rec.lang='en-AU';rec.continuous=(mode==='keep');rec.interimResults=true;
   rec.onresult=function(e){
     var live=document.getElementById('live');
     for(var i=e.resultIndex;i<e.results.length;i++){
@@ -106,10 +107,11 @@ function startSession(){
   };
   rec.onerror=function(e){
     if(e.error==='not-allowed'||e.error==='service-not-allowed'){fatal=true;active=false;toast('Microphone blocked. Allow it in Chrome’s site settings, or use the keyboard microphone.')}
+    else if(e.error==='no-speech'&&mode==='one'){toast('Didn’t catch that. Tap the microphone and try again.')}
     else if(e.error==='network'||e.error==='audio-capture'){fatal=true;active=false;toast('Voice didn’t work ('+e.error+'). Check the internet and microphone, then try again.')}
   };
   rec.onend=function(){
-    if(active&&!fatal){
+    if(active&&!fatal&&mode==='keep'){
       if(Date.now()-startedAt<800){quick++;if(quick>4){active=false;toast('Voice stopped. Tap the microphone to start again.');renderBar();return}}else quick=0;
       lastFinal='';startedAt=Date.now();
       try{rec.start()}catch(e){active=false;renderBar()}
@@ -119,9 +121,11 @@ function startSession(){
   try{rec.start();renderBar()}catch(e){active=false}
 }
 
+function applyFix(p){return cap(p.split(' ').map(function(w){return S.fixw[w.toLowerCase()]||w}).join(' '))}
+function learn(o,n){var a=o.toLowerCase().split(' '),b=n.toLowerCase().split(' ');if(a.length!==b.length)return;var d=[];for(var i=0;i<a.length;i++)if(a[i]!==b[i])d.push(i);if(d.length===1){S.fixw[a[d[0]]]=b[d[0]];toast('Learned: “'+a[d[0]]+'” will become “'+b[d[0]]+'”')}}
 function addItems(text){
   var l=cur();if(!l)return;
-  var parts=text.split(/\s*(?:\bnext item\b|\bnext\b|\bnew item\b|\n)\s*/i).map(cap).filter(Boolean);
+  var parts=text.split(/\s*(?:\bnext item\b|\bnext\b|\bnew item\b|\n)\s*/i).map(cap).map(applyFix).filter(Boolean);
   parts.forEach(function(p){l.items.push({id:id(),t:p,done:false})});
   save();buzz();render();
   toast(parts.length>1?'Added '+parts.length+' items':'Added: '+parts[0]);
@@ -149,6 +153,7 @@ function render(){
       var n=x.items.filter(function(i){return!i.done}).length;
       h+='<button class="tile" style="--tc:'+x.col+'" data-open="'+x.id+'"><span class="ic">'+icon(x.name)+'</span><div><b>'+esc(x.name)+'</b><span>'+(x.items.length?n+' to do':'Empty')+'</span></div><span class="go">&#8250;</span></button>';
     });
+    if(Object.keys(S.fixw).length)h+='<div class="tools"><button class="btn" id="clrfix">Clear learned corrections</button></div>';
   }else{
     document.documentElement.style.setProperty('--c',l.col);document.querySelector('meta[name=theme-color]').content=l.col;
     var tot=l.items.length,dn=l.items.filter(function(i){return i.done}).length;
@@ -170,12 +175,14 @@ function renderBar(){
   var b=document.getElementById('bar'),l=cur(),ti=document.getElementById('ti'),keep=ti?ti.value:'',foc=ti&&document.activeElement===ti;
   var label=active?'Listening. Tap to stop':(l?(renaming?'Say the new name':'Tap and say your items'):'Tap and say a list name');
   var ph=l?(renaming?'Or type the new name':'Or type an item'):'Or type a list name';
-  b.innerHTML='<div class="live" id="live">'+(active?'Say “stop” when you’re finished':'')+'</div><button class="mic'+(active?' on':'')+'" id="mic">'+MIC+'<span class="wave"><u></u><u></u><u></u><u></u><u></u></span><span>'+label+'</span></button><div class="type"><input id="ti" placeholder="'+ph+'" enterkeyhint="done" autocomplete="off"><button class="btn pri" id="ta" type="button">Add</button></div>';
+  b.innerHTML='<div class="live" id="live">'+(active?(mode==='keep'?'Say “stop” when you’re finished':'Speak now'):'')+'</div><button class="mic'+(active?' on':'')+'" id="mic">'+MIC+'<span class="wave"><u></u><u></u><u></u><u></u><u></u></span><span>'+label+'</span></button><div class="type"><input id="ti" placeholder="'+ph+'" enterkeyhint="done" autocomplete="off"><button class="btn pri" id="ta" type="button">Add</button></div><button class="btn modeb" id="mode">'+(mode==='keep'?'Mic: keeps listening (tap to change)':'Mic: one item per tap (tap to change)')+'</button>';
   var n=document.getElementById('ti');n.value=keep;if(foc)n.focus();
 }
 
 document.addEventListener('click',function(e){
   var t=e.target.closest('button');if(!t)return;var l=cur();
+  if(t.id==='mode'){if(active)stopSession();mode=mode==='keep'?'one':'keep';S.mode=mode;save();renderBar();toast(mode==='keep'?'Keeps listening until you say “stop”':'One item per tap (more accurate)');return}
+  if(t.id==='clrfix'){S.fixw={};save();render();toast('Learned corrections cleared');return}
   if(t.id==='mic'){active?stopSession():startSession();return}
   if(t.id==='ta'){var ti=document.getElementById('ti');submitText(ti.value);ti.value='';return}
   if(t.dataset.open){view=t.dataset.open;editing=null;armDel=null;render();window.scrollTo(0,0);return}
@@ -183,7 +190,7 @@ document.addEventListener('click',function(e){
   if(!l)return;
   if(t.dataset.tick){var it=l.items.find(function(i){return i.id===t.dataset.tick});it.done=!it.done;save();buzz();render()}
   else if(t.dataset.edit){editing=t.dataset.edit;render()}
-  else if(t.dataset.saveedit){var v=document.getElementById('ed').value.trim(),it2=l.items.find(function(i){return i.id===t.dataset.saveedit});if(v)it2.t=cap(v);editing=null;save();render()}
+  else if(t.dataset.saveedit){var v=document.getElementById('ed').value.trim(),it2=l.items.find(function(i){return i.id===t.dataset.saveedit});if(v){learn(it2.t,cap(v));it2.t=cap(v)}editing=null;save();render()}
   else if(t.dataset.del){l.items=l.items.filter(function(i){return i.id!==t.dataset.del});save();render();toast('Item deleted')}
   else if(t.id==='clr'){l.items=l.items.filter(function(i){return!i.done});save();render()}
   else if(t.id==='ren'){renaming=true;renderBar();toast('Say or type the new name')}
