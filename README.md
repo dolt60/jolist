@@ -1,0 +1,2 @@
+# jolist
+todo or shopping
