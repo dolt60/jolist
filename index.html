@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<title>Jo’s Lists</title>
+<meta name="claude:search" content="A phone-friendly list app for making to-do and shopping lists by speaking instead of typing. Keep several lists, add items with a big microphone button, tick off, edit and delete items. Similar to a voice notes checklist or grocery list app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6b6b">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{--bg:#f2f6f7;--card:#fff;--ink:#14242c;--mute:#5a6b73;--line:#d3dde1;--acc:#0f6b6b;--accink:#fff;--rec:#c8372d;--done:#8a9aa2;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10181c;--card:#1a262c;--ink:#eaf1f3;--mute:#9db0b8;--line:#2d3d45;--acc:#4fc3c3;--accink:#06292a;--rec:#ff6b5e;--done:#6f838c}}
+:root[data-theme="dark"]{--bg:#10181c;--card:#1a262c;--ink:#eaf1f3;--mute:#9db0b8;--line:#2d3d45;--acc:#4fc3c3;--accink:#06292a;--rec:#ff6b5e;--done:#6f838c}
+html{scroll-padding-top:env(safe-area-inset-top,0px);color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.4 "Atkinson Hyperlegible",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:640px;margin:0 auto;padding:16px 16px 190px}
+h1{font-size:30px;margin:8px 0 16px;line-height:1.15}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;align-items:center;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
+.listbtn{width:100%;text-align:left;background:none;border:0;padding:18px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:68px}
+.listbtn b{font-size:22px}
+.count{color:var(--mute);font-size:18px;white-space:nowrap}
+.btn{min-height:56px;padding:0 20px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:700}
+.btn.pri{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.btn.danger{color:var(--rec);border-color:var(--rec)}
+.top{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.back{min-width:56px}
+.item{display:flex;align-items:center;gap:6px;padding:6px 8px}
+.chk{width:56px;height:56px;flex:none;background:none;border:0;display:grid;place-items:center}
+.chk i{width:30px;height:30px;border:3px solid var(--acc);border-radius:8px;display:grid;place-items:center;font-style:normal;font-size:22px;line-height:1;color:var(--accink)}
+.done .chk i{background:var(--acc)}
+.txt{flex:1;min-width:0;text-align:left;background:none;border:0;padding:10px 4px;font-size:22px;word-break:break-word}
+.done .txt{color:var(--done);text-decoration:line-through}
+.x{width:52px;height:56px;flex:none;background:none;border:0;color:var(--mute);font-size:26px}
+input.edit{flex:1;min-width:0;font:inherit;font-size:22px;padding:12px;border:2px solid var(--acc);border-radius:10px;background:var(--bg);color:var(--ink)}
+.empty{color:var(--mute);padding:24px 8px;text-align:center}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
+.bar .in{max-width:640px;margin:0 auto}
+.mic{width:100%;min-height:76px;border-radius:18px;border:0;background:var(--acc);color:var(--accink);font-size:24px;font-weight:700;display:flex;gap:12px;align-items:center;justify-content:center}
+.mic.on{background:var(--rec);color:#fff}
+.mic svg{width:32px;height:32px;fill:currentColor}
+.type{display:flex;gap:8px;margin-top:10px}
+.type input{flex:1;min-width:0;font:inherit;font-size:20px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.type .btn{min-height:52px;padding:0 16px}
+.hint{color:var(--mute);font-size:16px;margin:6px 2px 0;text-align:center}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(210px + env(safe-area-inset-bottom,0px));max-width:608px;margin:0 auto;background:var(--ink);color:var(--bg);padding:14px 16px;border-radius:12px;font-size:18px;display:none}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+@media (prefers-reduced-motion:no-preference){.mic.on{animation:p 1.2s ease-in-out infinite}@keyframes p{50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--rec) 30%,transparent)}}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="toast" role="status"></div>
+<div class="bar"><div class="in" id="bar"></div></div>
+<script>
+(function(){
+var KEY='jo-lists-v1',S={lists:[]},view=null,editing=null,listening=false,armDel=null,rec=null;
+try{var raw=localStorage.getItem(KEY);if(raw)S=JSON.parse(raw)}catch(e){}
+if(!S.lists)S.lists=[];
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function id(){return Math.random().toString(36).slice(2,9)}
+function esc(s){return s.replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function cap(s){s=s.trim();return s?s.charAt(0).toUpperCase()+s.slice(1):s}
+function cur(){return S.lists.find(function(l){return l.id===view})}
+var tt;function toast(m){var t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(function(){t.style.display='none'},5000)}
+var MIC='<svg viewBox="0 0 24 24"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4zm6-4a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.9V22h2v-3.1A8 8 0 0 0 20 11z"/></svg>';
+
+function listen(cb){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast('Voice isn’t available in this browser. Tap the text box and use the microphone on the keyboard instead.');return}
+  if(listening&&rec){rec.stop();return}
+  rec=new SR();rec.lang='en-AU';rec.interimResults=false;rec.maxAlternatives=1;
+  rec.onresult=function(e){var t=e.results[0][0].transcript;if(t)cb(t)};
+  rec.onerror=function(e){
+    if(e.error==='not-allowed'||e.error==='service-not-allowed')toast('Microphone blocked. Allow the microphone for this page, or use the microphone on the keyboard.');
+    else if(e.error==='no-speech')toast('Didn’t hear anything. Tap the microphone and try again.');
+    else toast('Voice didn’t work ('+e.error+'). Try the microphone on the keyboard.');
+  };
+  rec.onend=function(){listening=false;renderBar()};
+  try{rec.start();listening=true;renderBar()}catch(e){listening=false}
+}
+
+function addItems(text){
+  var l=cur();if(!l)return;
+  var parts=text.split(/\s*(?:\bnext item\b|\bnext\b|\bnew item\b|\n)\s*/i).map(cap).filter(Boolean);
+  parts.forEach(function(p){l.items.push({id:id(),t:p,done:false})});
+  save();render();
+  toast(parts.length>1?'Added '+parts.length+' items':'Added: '+parts[0]);
+}
+function addList(name){
+  name=cap(name);if(!name)return;
+  var l={id:id(),name:name,items:[]};S.lists.unshift(l);save();view=l.id;render();
+  toast('List created. Tap the microphone to add items.');
+}
+
+function render(){
+  var app=document.getElementById('app'),h='';
+  if(!view||!cur()){
+    view=null;
+    h+='<h1>Jo’s lists</h1>';
+    if(!S.lists.length)h+='<p class="empty">No lists yet. Tap the microphone and say a name, like “Shopping”.</p>';
+    S.lists.forEach(function(l){
+      var n=l.items.filter(function(i){return!i.done}).length;
+      h+='<div class="card"><button class="listbtn" data-open="'+l.id+'"><b>'+esc(l.name)+'</b><span class="count">'+n+' to do</span></button></div>';
+    });
+  }else{
+    var l=cur();
+    h+='<div class="top"><button class="btn back" id="back" aria-label="Back to all lists">&#8592;</button><h1 style="margin:0;flex:1">'+esc(l.name)+'</h1></div>';
+    if(!l.items.length)h+='<p class="empty">Empty list. Tap the microphone and say an item. Say “next” between items to add several at once.</p>';
+    l.items.forEach(function(it){
+      if(editing===it.id){
+        h+='<div class="card item"><input class="edit" id="ed" value="'+esc(it.t)+'" aria-label="Edit item"><button class="btn pri" data-saveedit="'+it.id+'">Save</button></div>';
+      }else{
+        h+='<div class="card item'+(it.done?' done':'')+'"><button class="chk" data-tick="'+it.id+'" aria-label="Tick off"><i>'+(it.done?'&#10003;':'')+'</i></button><button class="txt" data-edit="'+it.id+'" aria-label="Edit">'+esc(it.t)+'</button><button class="x" data-del="'+it.id+'" aria-label="Delete item">&#10005;</button></div>';
+      }
+    });
+    h+='<div class="tools">';
+    if(l.items.some(function(i){return i.done}))h+='<button class="btn" id="clr">Clear ticked items</button>';
+    h+='<button class="btn" id="ren">Rename list</button>';
+    h+='<button class="btn danger" id="dl">'+(armDel===l.id?'Tap again to delete list':'Delete list')+'</button></div>';
+  }
+  app.innerHTML=h;
+  renderBar();
+  var ed=document.getElementById('ed');if(ed){ed.focus();ed.setSelectionRange(ed.value.length,ed.value.length)}
+}
+
+var renaming=false;
+function renderBar(){
+  var b=document.getElementById('bar'),l=cur();
+  var label=listening?'Listening… tap to stop':(l?(renaming?'Say the new name':'Tap and say an item'):'Tap and say a new list name');
+  var ph=l?(renaming?'Or type the new name':'Or type an item'):'Or type a list name';
+  b.innerHTML='<button class="mic'+(listening?' on':'')+'" id="mic">'+MIC+'<span>'+label+'</span></button>'+
+   '<form class="type" id="tf" onsubmit="return false"><input id="ti" placeholder="'+ph+'" enterkeyhint="done" autocomplete="off"><button class="btn pri" id="ta" type="button">Add</button></form>';
+}
+function submitText(t){
+  t=t.trim();if(!t)return;
+  if(!view)addList(t);
+  else if(renaming){cur().name=cap(t);renaming=false;save();render();}
+  else addItems(t);
+}
+
+document.addEventListener('click',function(e){
+  var t=e.target.closest('button');if(!t)return;var l=cur();
+  if(t.id==='mic'){listen(function(x){submitText(x)});return}
+  if(t.id==='ta'){var ti=document.getElementById('ti');submitText(ti.value);ti.value='';return}
+  if(t.dataset.open){view=t.dataset.open;editing=null;armDel=null;render();window.scrollTo(0,0);return}
+  if(t.id==='back'){view=null;editing=null;armDel=null;renaming=false;render();return}
+  if(!l)return;
+  if(t.dataset.tick){var it=l.items.find(function(i){return i.id===t.dataset.tick});it.done=!it.done;save();render()}
+  else if(t.dataset.edit){editing=t.dataset.edit;render()}
+  else if(t.dataset.saveedit){var v=document.getElementById('ed').value.trim();var it2=l.items.find(function(i){return i.id===t.dataset.saveedit});if(v)it2.t=cap(v);editing=null;save();render()}
+  else if(t.dataset.del){l.items=l.items.filter(function(i){return i.id!==t.dataset.del});save();render();toast('Item deleted')}
+  else if(t.id==='clr'){l.items=l.items.filter(function(i){return!i.done});save();render()}
+  else if(t.id==='ren'){renaming=true;renderBar();toast('Say or type the new name')}
+  else if(t.id==='dl'){
+    if(armDel===l.id){S.lists=S.lists.filter(function(x){return x.id!==l.id});armDel=null;view=null;save();render();toast('List deleted')}
+    else{armDel=l.id;render()}
+  }
+});
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Enter')return;
+  if(e.target.id==='ti'){submitText(e.target.value);e.target.value=''}
+  else if(e.target.id==='ed'){var b=document.querySelector('[data-saveedit]');if(b)b.click()}
+});
+render();
+})();
+</script>
+</body>
+</html>
